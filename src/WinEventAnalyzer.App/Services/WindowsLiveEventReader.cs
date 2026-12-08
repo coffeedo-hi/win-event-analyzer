@@ -1,4 +1,5 @@
 using System.Diagnostics.Eventing.Reader;
+using System.IO;
 using System.Xml;
 using System.Xml.Linq;
 using WinEventAnalyzer.Core.Importers;
