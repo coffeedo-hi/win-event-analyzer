@@ -25,6 +25,10 @@ internal static class Program
         await RunTestAsync("7. HTML 視覺化報告與 UTF-8 BOM CSV 匯出驗證", TestReportExportersAsync);
         await RunTestAsync("8. 自訂 app.ico 多解析度二進位結構驗證", TestCustomIconBinaryHeaderAsync);
         await RunTestAsync("9. 專案內附 samples 範例檔 (Server XML + Win10 CSV) 端到端分析驗證", TestBundledSampleFilesAsync);
+        await RunTestAsync("10. [資安測試] CSV 公式注入 / DDE 指令注入防護驗證 (CWE-1236)", TestCsvFormulaInjectionDefenseAsync);
+        await RunTestAsync("11. [資安測試] XML XXE 外部實體與 DTD 炸彈阻擋驗證 (CWE-611 / CWE-776)", TestXmlXxeAndDtdDefenseAsync);
+        await RunTestAsync("12. [資安測試] CSV 惡意未閉合引號記憶體上限保護驗證 (CWE-400)", TestCsvUnboundedQuoteProtectionAsync);
+        await RunTestAsync("13. [資安測試] 系統裝置保留路徑阻擋與 HTML 嚴格 CSP 標頭驗證", TestFileValidatorAndHtmlCspAsync);
 
         Console.WriteLine($"=== 測試結果：通過 {_passed} 項，失敗 {_failed} 項 ===");
         return _failed == 0 ? 0 : 1;
@@ -304,6 +308,114 @@ internal static class Program
                clientReport.Insights.Any(i => i.PrimaryEventId == 7) &&
                clientReport.Insights.Any(i => i.PrimaryEventId == 3),
             "Win10 範例分析應成功識別 41 (異常斷電)、7 (磁碟壞軌) 與 3 (Windows Update 失敗)");
+    }
+
+    private static Task TestCsvFormulaInjectionDefenseAsync()
+    {
+        string ddePayload = "=cmd|' /C calc'!A0";
+        string plusPayload = "+HYPERLINK(\"http://evil.invalid\", \"click\")";
+        string atPayload = "  @SUM(1+1)*cmd|' /C calc'!A0";
+        string minusPayload = "-2+3+cmd|' /C calc'!A0";
+
+        Assert(ReportExporter.EscapeCsv(ddePayload).StartsWith("'=", StringComparison.Ordinal), "必須中和 '=' 開頭的 DDE 公式注入");
+        Assert(ReportExporter.EscapeCsv(plusPayload).StartsWith("\"'+" , StringComparison.Ordinal), "必須中和 '+' 開頭並正確處理雙引號");
+        Assert(ReportExporter.EscapeCsv(atPayload).StartsWith("'  @", StringComparison.Ordinal), "必須中和前導空白後的 '@' 公式注入");
+        Assert(ReportExporter.EscapeCsv(minusPayload).StartsWith("'-2+3", StringComparison.Ordinal), "必須中和非純數值之 '-' 公式注入");
+        Assert(ReportExporter.EscapeCsv("-") == "-", "單純 '-' 佔位符不應被誤加引號");
+        Assert(ReportExporter.EscapeCsv("Normal_User01") == "Normal_User01", "一般帳號字串應維持原樣");
+        return Task.CompletedTask;
+    }
+
+    private static async Task TestXmlXxeAndDtdDefenseAsync()
+    {
+        string xxeXml = """
+            <!DOCTYPE foo [ <!ENTITY xxe SYSTEM "file:///etc/passwd"> ]>
+            <Events>
+              <Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event">
+                <System>
+                  <EventID>4625</EventID>
+                  <Channel>Security</Channel>
+                </System>
+                <EventData>
+                  <Data Name="TargetUserName">&xxe;</Data>
+                </EventData>
+              </Event>
+            </Events>
+            """;
+
+        bool blockedDirect = false;
+        try
+        {
+            EventXmlParserHelper.SafeParseXmlElement(xxeXml);
+        }
+        catch (System.Xml.XmlException)
+        {
+            blockedDirect = true;
+        }
+        Assert(blockedDirect, "SafeParseXmlElement 必須拋出 XmlException 拒絕含 DTD/XXE 的惡意 XML");
+
+        string tempXxeFile = Path.Combine(Path.GetTempPath(), $"xxe_{Guid.NewGuid():N}.xml");
+        try
+        {
+            await File.WriteAllTextAsync(tempXxeFile, xxeXml, Encoding.UTF8);
+            var res = await new XmlEventImporter().ImportAsync(tempXxeFile);
+            Assert(res.Records.Count == 0 && res.Warnings.Count > 0, "XmlEventImporter 遇到 DTD/XXE 應拒絕解析並記錄安全警告");
+        }
+        finally
+        {
+            if (File.Exists(tempXxeFile)) File.Delete(tempXxeFile);
+        }
+    }
+
+    private static async Task TestCsvUnboundedQuoteProtectionAsync()
+    {
+        string tempCsv = Path.Combine(Path.GetTempPath(), $"huge_quote_{Guid.NewGuid():N}.csv");
+        try
+        {
+            string oversizedMessage = new string('A', CsvEventImporter.MaxCellChars + 25_000);
+            // 故意不閉合最後一個雙引號
+            string content = "Level,Date and Time,Source,Event ID,Task Category,Message\r\n" +
+                             $"Error,2026-12-07 12:00:00,TestSrc,1000,None,\"{oversizedMessage}";
+            await File.WriteAllTextAsync(tempCsv, content, Encoding.UTF8);
+
+            var res = await new CsvEventImporter().ImportAsync(tempCsv);
+            Assert(res.Records.Count == 1 && res.Records[0].Message.Length <= CsvEventImporter.MaxCellChars,
+                "未閉合超長引號儲存格必須被限制於 MaxCellChars 上限內，防止記憶體耗盡");
+        }
+        finally
+        {
+            if (File.Exists(tempCsv)) File.Delete(tempCsv);
+        }
+    }
+
+    private static async Task TestFileValidatorAndHtmlCspAsync()
+    {
+        Assert(!FileSecurityValidator.TryValidateImportFile(@"\\.\PhysicalDrive0", out _, out _), "必須阻擋 \\\\.\\ 裝置命名空間路徑");
+        Assert(!FileSecurityValidator.TryValidateImportFile("CON.csv", out _, out _), "必須阻擋 CON 等系統保留裝置名稱");
+        Assert(!FileSecurityValidator.TryValidateImportFile("NUL.xml", out _, out _), "必須阻擋 NUL 等系統保留裝置名稱");
+
+        string htmlPath = Path.Combine(Path.GetTempPath(), $"csp_test_{Guid.NewGuid():N}.html");
+        try
+        {
+            var records = new List<NormalizedEventRecord>
+            {
+                new() { EventId = 4625, Channel = "Security", Severity = EventSeverity.AuditFailure, Message = "<script>alert(1)</script>", TimeCreated = DateTime.Now }
+            };
+            var report = new EventAnalysisService().Analyze(records, SystemProfileMode.WindowsWorkstation);
+            await new ReportExporter().ExportToHtmlAsync(htmlPath, report, records);
+
+            string html = await File.ReadAllTextAsync(htmlPath, Encoding.UTF8);
+            Assert(html.Contains("Content-Security-Policy") && html.Contains("default-src 'none'"),
+                "HTML 報告必須包含嚴格 CSP 標頭禁止執行任何腳本");
+            Assert(!html.Contains("<script>alert(1)</script>") && html.Contains("&lt;script&gt;"),
+                "HTML 報告必須完整轉義惡意 <script> 標籤防禦 XSS");
+            Assert(html.Contains("by ㄚ龍ㄟ唉製作"),
+                "HTML 報告頁尾應包含作者標示");
+        }
+        finally
+        {
+            if (File.Exists(htmlPath)) File.Delete(htmlPath);
+        }
     }
 
     private static void Assert(bool condition, string message)

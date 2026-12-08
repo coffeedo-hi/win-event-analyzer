@@ -15,6 +15,9 @@ public sealed record BatchImportResult(
 /// </summary>
 public sealed class XmlEventImporter
 {
+    public const int MaxImportRecords = 200_000;
+    private const long MaxDocumentCharacters = 268_435_456L; // 256M 字元安全上限
+
     public async Task<BatchImportResult> ImportAsync(
         string filePath,
         IProgress<ScanProgress>? progress = null,
@@ -35,7 +38,11 @@ public sealed class XmlEventImporter
                     ConformanceLevel = ConformanceLevel.Fragment,
                     IgnoreComments = true,
                     IgnoreWhitespace = true,
-                    DtdProcessing = DtdProcessing.Ignore
+                    IgnoreProcessingInstructions = true,
+                    DtdProcessing = DtdProcessing.Prohibit,
+                    XmlResolver = null,
+                    MaxCharactersFromEntities = 0,
+                    MaxCharactersInDocument = MaxDocumentCharacters
                 };
 
                 using var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
@@ -46,6 +53,12 @@ public sealed class XmlEventImporter
                     if (cancellationToken.IsCancellationRequested)
                     {
                         cancelled = true;
+                        break;
+                    }
+
+                    if (records.Count >= MaxImportRecords)
+                    {
+                        warnings.Add($"XML 檔案 [{fileName}] 超過單檔安全筆數上限 ({MaxImportRecords:N0} 筆)，已自動截斷保護系統記憶體。");
                         break;
                     }
 

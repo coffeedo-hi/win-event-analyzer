@@ -57,6 +57,8 @@ public sealed class ReportExporter
         sb.AppendLine("<!DOCTYPE html>");
         sb.AppendLine("<html lang=\"zh-Hant\">");
         sb.AppendLine("<head><meta charset=\"utf-8\" />");
+        sb.AppendLine("<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none';\" />");
+        sb.AppendLine("<meta name=\"referrer\" content=\"no-referrer\" />");
         sb.AppendLine($"<title>Windows 事件紀錄分析報告 - {Encode(modeName)}</title>");
         sb.AppendLine("<style>");
         sb.AppendLine("""
@@ -81,6 +83,7 @@ public sealed class ReportExporter
             .pill { display:inline-block; padding:2px 8px; border-radius:6px; font-size:12px; font-weight:600; color:#fff; }
             .pill-high { background:var(--high); } .pill-med { background:var(--med); } .pill-low { background:var(--low); } .pill-info { background:#64748b; }
             .notice { background:#fef3c7; border:1px solid #f59e0b; color:#92400e; padding:10px 14px; border-radius:8px; margin-bottom:16px; font-size:13px; }
+            .footer { text-align:left; color:#64748b; font-size:12.5px; margin-top:8px; padding:4px 2px; }
         """);
         sb.AppendLine("</style></head><body><div class=\"container\">");
 
@@ -159,6 +162,7 @@ public sealed class ReportExporter
             sb.AppendLine($"<td>{Encode(srcInfo)}</td><td>{Encode(r.SummaryLine)}</td></tr>");
         }
         sb.AppendLine("</tbody></table></div>");
+        sb.AppendLine("<div class=\"footer\">by ㄚ龍ㄟ唉製作 ｜ Windows 事件紀錄智慧分析工具 (WinEventAnalyzer)</div>");
         sb.AppendLine("</div></body></html>");
 
         await File.WriteAllTextAsync(filePath, sb.ToString(), new UTF8Encoding(false), cancellationToken);
@@ -171,12 +175,42 @@ public sealed class ReportExporter
 
     private static string Encode(string? text) => WebUtility.HtmlEncode(text ?? string.Empty);
 
-    private static string EscapeCsv(string? val)
+    /// <summary>
+    /// 同時防禦 CSV 欄位分隔破壞與 Excel 公式注入 / DDE 指令注入 (CWE-1236)。
+    /// </summary>
+    public static string EscapeCsv(string? val)
     {
         if (string.IsNullOrEmpty(val))
             return string.Empty;
-        if (val.Contains(',') || val.Contains('"') || val.Contains('\n') || val.Contains('\r'))
-            return $"\"{val.Replace("\"", "\"\"")}\"";
-        return val;
+
+        string sanitized = NeutralizeFormulaInjection(val);
+
+        if (sanitized.Contains(',') || sanitized.Contains('"') || sanitized.Contains('\n') || sanitized.Contains('\r'))
+            return $"\"{sanitized.Replace("\"", "\"\"")}\"";
+
+        return sanitized;
+    }
+
+    private static string NeutralizeFormulaInjection(string val)
+    {
+        if (val == "-")
+            return val;
+
+        string trimmedStart = val.TrimStart(' ');
+        if (trimmedStart.Length == 0)
+            return val;
+
+        char first = trimmedStart[0];
+        bool isDangerousPrefix = first is '=' or '+' or '@' or '\t' or '\r' or '|';
+        if (!isDangerousPrefix && first == '-')
+        {
+            // 若並非單純負數，例如 -2+3+cmd|' /C calc'!A0，亦視為潛在公式注入並予以中和
+            if (!double.TryParse(trimmedStart, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out _))
+            {
+                isDangerousPrefix = true;
+            }
+        }
+
+        return isDangerousPrefix ? "'" + val : val;
     }
 }

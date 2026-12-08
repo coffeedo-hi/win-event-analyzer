@@ -398,19 +398,19 @@ public sealed class MainViewModel : ObservableObject
                     break;
                 }
 
-                if (!File.Exists(path))
+                if (!FileSecurityValidator.TryValidateImportFile(path, out string safePath, out string errorReason))
                 {
-                    warnings.Add($"找不到檔案：{path}");
+                    warnings.Add(errorReason);
                     continue;
                 }
 
-                string ext = Path.GetExtension(path).ToLowerInvariant();
+                string ext = Path.GetExtension(safePath).ToLowerInvariant();
                 BatchImportResult part = ext switch
                 {
-                    ".evtx" => await _liveReader.ReadEvtxFileAsync(path, SelectedMaxCount * 4, progress, token),
-                    ".csv" => await _csvImporter.ImportAsync(path, progress, token),
-                    ".xml" => await _xmlImporter.ImportAsync(path, progress, token),
-                    _ => new BatchImportResult(Array.Empty<NormalizedEventRecord>(), false, new[] { $"不支援的檔案副檔名 ({ext})：{Path.GetFileName(path)}" })
+                    ".evtx" => await _liveReader.ReadEvtxFileAsync(safePath, SelectedMaxCount * 4, progress, token),
+                    ".csv" => await _csvImporter.ImportAsync(safePath, progress, token),
+                    ".xml" => await _xmlImporter.ImportAsync(safePath, progress, token),
+                    _ => new BatchImportResult(Array.Empty<NormalizedEventRecord>(), false, new[] { $"不支援的檔案副檔名 ({ext})：{Path.GetFileName(safePath)}" })
                 };
 
                 combined.AddRange(part.Records);

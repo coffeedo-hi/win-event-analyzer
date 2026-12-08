@@ -189,7 +189,7 @@ public sealed class WindowsLiveEventReader
             string rawXml = record.ToXml();
             if (!string.IsNullOrWhiteSpace(rawXml))
             {
-                var el = XElement.Parse(rawXml);
+                var el = EventXmlParserHelper.SafeParseXmlElement(rawXml);
                 var parsed = EventXmlParserHelper.ParseSingleEventElement(
                     el,
                     sourceOrigin: sourceOrigin,

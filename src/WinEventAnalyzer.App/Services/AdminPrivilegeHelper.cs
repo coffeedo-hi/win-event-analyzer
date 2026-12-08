@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.IO;
 using System.Security.Principal;
 using System.Windows;
 
@@ -39,14 +40,31 @@ public static class AdminPrivilegeHelper
                 return false;
             }
 
+            string fullExePath = Path.GetFullPath(exePath);
+            if (!Path.IsPathFullyQualified(fullExePath) ||
+                !File.Exists(fullExePath) ||
+                !fullExePath.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+            {
+                MessageBox.Show("執行檔路徑安全驗證未通過，請改由檔案總管對程式按右鍵選擇「以系統管理員身分執行」。", "權限提升安全攔截", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return false;
+            }
+
+            string safeWorkDir = Path.GetDirectoryName(fullExePath) ?? AppContext.BaseDirectory;
+
             var psi = new ProcessStartInfo
             {
-                FileName = exePath,
+                FileName = fullExePath,
+                WorkingDirectory = safeWorkDir,
                 UseShellExecute = true,
                 Verb = "runas"
             };
 
-            Process.Start(psi);
+            using var started = Process.Start(psi);
+            if (started is null)
+            {
+                return false;
+            }
+
             Application.Current.Shutdown();
             return true;
         }

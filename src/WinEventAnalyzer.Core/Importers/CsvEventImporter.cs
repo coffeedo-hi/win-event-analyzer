@@ -10,9 +10,15 @@ namespace WinEventAnalyzer.Core.Importers;
 /// </summary>
 public sealed class CsvEventImporter
 {
-    private static readonly Regex IpRegex = new(@"\b(?:\d{1,3}\.){3}\d{1,3}\b", RegexOptions.Compiled);
-    private static readonly Regex AccountRegex = new(@"(?:Account Name|帳戶名稱|帳號名稱|TargetUserName)\s*[:：]\s*([^\r\n\t,;]+)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
-    private static readonly Regex LogonTypeRegex = new(@"(?:Logon Type|登入類型|LogonType)\s*[:：]\s*(\d+)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    public const int MaxImportRecords = 200_000;
+    public const int MaxCellChars = 131_072; // 單一儲存格上限 128K 字元，防禦惡意未閉合引號 OOM
+    public const int MaxColumnsPerRow = 64;
+    private const int MaxRegexInspectLength = 16_384;
+    private static readonly TimeSpan RegexTimeout = TimeSpan.FromMilliseconds(100);
+
+    private static readonly Regex IpRegex = new(@"\b(?:\d{1,3}\.){3}\d{1,3}\b", RegexOptions.Compiled, RegexTimeout);
+    private static readonly Regex AccountRegex = new(@"(?:Account Name|帳戶名稱|帳號名稱|TargetUserName)\s*[:：]\s*([^\r\n\t,;]{1,128})", RegexOptions.IgnoreCase | RegexOptions.Compiled, RegexTimeout);
+    private static readonly Regex LogonTypeRegex = new(@"(?:Logon Type|登入類型|LogonType)\s*[:：]\s*(\d{1,3})", RegexOptions.IgnoreCase | RegexOptions.Compiled, RegexTimeout);
 
     public async Task<BatchImportResult> ImportAsync(
         string filePath,
@@ -41,6 +47,12 @@ public sealed class CsvEventImporter
                     if (cancellationToken.IsCancellationRequested)
                     {
                         cancelled = true;
+                        break;
+                    }
+
+                    if (records.Count >= MaxImportRecords)
+                    {
+                        warnings.Add($"CSV 檔案 [{fileName}] 超過單檔安全筆數上限 ({MaxImportRecords:N0} 筆)，已自動截斷保護系統記憶體。");
                         break;
                     }
 
@@ -87,21 +99,14 @@ public sealed class CsvEventImporter
                         levelStr,
                         $"{kwStr} {levelStr}");
 
-                    // 從訊息文字輔助提取 IP、帳號、LogonType
-                    string extractedIp = string.Empty;
-                    var ipMatch = IpRegex.Match(msgStr);
-                    if (ipMatch.Success)
-                        extractedIp = ipMatch.Value;
+                    // 從訊息文字安全提取 IP、帳號、LogonType（限制檢查長度與 Regex Timeout 防禦 ReDoS）
+                    string inspectSlice = msgStr.Length > MaxRegexInspectLength
+                        ? msgStr[..MaxRegexInspectLength]
+                        : msgStr;
 
-                    string extractedAcc = string.Empty;
-                    var accMatch = AccountRegex.Match(msgStr);
-                    if (accMatch.Success)
-                        extractedAcc = accMatch.Groups[1].Value.Trim();
-
-                    string extractedLogonType = string.Empty;
-                    var ltMatch = LogonTypeRegex.Match(msgStr);
-                    if (ltMatch.Success)
-                        extractedLogonType = ltMatch.Groups[1].Value.Trim();
+                    string extractedIp = SafeRegexExtract(IpRegex, inspectSlice, groupIndex: 0);
+                    string extractedAcc = SafeRegexExtract(AccountRegex, inspectSlice, groupIndex: 1);
+                    string extractedLogonType = SafeRegexExtract(LogonTypeRegex, inspectSlice, groupIndex: 1);
 
                     records.Add(new NormalizedEventRecord
                     {
@@ -149,6 +154,22 @@ public sealed class CsvEventImporter
         return new BatchImportResult(records, cancelled, warnings);
     }
 
+    private static string SafeRegexExtract(Regex regex, string input, int groupIndex)
+    {
+        if (string.IsNullOrEmpty(input))
+            return string.Empty;
+
+        try
+        {
+            var m = regex.Match(input);
+            return m.Success && groupIndex < m.Groups.Count ? m.Groups[groupIndex].Value.Trim() : string.Empty;
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return string.Empty;
+        }
+    }
+
     private static int FindColumn(IReadOnlyList<string> headers, params string[] names)
     {
         for (int i = 0; i < headers.Count; i++)
@@ -172,6 +193,23 @@ public sealed class CsvEventImporter
         var cell = new StringBuilder();
         bool inQuotes = false;
 
+        static void AppendBounded(StringBuilder sb, char ch)
+        {
+            if (sb.Length < MaxCellChars)
+            {
+                sb.Append(ch);
+            }
+        }
+
+        static void AddColumnBounded(List<string> targetRow, StringBuilder sb)
+        {
+            if (targetRow.Count < MaxColumnsPerRow)
+            {
+                targetRow.Add(sb.ToString());
+            }
+            sb.Clear();
+        }
+
         int ch;
         while ((ch = reader.Read()) != -1)
         {
@@ -183,7 +221,7 @@ public sealed class CsvEventImporter
                     if (reader.Peek() == '"')
                     {
                         reader.Read();
-                        cell.Append('"');
+                        AppendBounded(cell, '"');
                     }
                     else
                     {
@@ -192,7 +230,7 @@ public sealed class CsvEventImporter
                 }
                 else
                 {
-                    cell.Append(c);
+                    AppendBounded(cell, c);
                 }
             }
             else
@@ -203,35 +241,32 @@ public sealed class CsvEventImporter
                 }
                 else if (c == ',')
                 {
-                    row.Add(cell.ToString());
-                    cell.Clear();
+                    AddColumnBounded(row, cell);
                 }
                 else if (c == '\r')
                 {
                     if (reader.Peek() == '\n')
                         reader.Read();
-                    row.Add(cell.ToString());
-                    cell.Clear();
+                    AddColumnBounded(row, cell);
                     yield return row;
                     row = new List<string>();
                 }
                 else if (c == '\n')
                 {
-                    row.Add(cell.ToString());
-                    cell.Clear();
+                    AddColumnBounded(row, cell);
                     yield return row;
                     row = new List<string>();
                 }
                 else
                 {
-                    cell.Append(c);
+                    AppendBounded(cell, c);
                 }
             }
         }
 
         if (cell.Length > 0 || row.Count > 0)
         {
-            row.Add(cell.ToString());
+            AddColumnBounded(row, cell);
             yield return row;
         }
     }

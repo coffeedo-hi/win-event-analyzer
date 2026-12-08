@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Xml;
 using System.Xml.Linq;
 using WinEventAnalyzer.Core.Models;
 
@@ -10,8 +11,29 @@ namespace WinEventAnalyzer.Core.Services;
 /// </summary>
 public static class EventXmlParserHelper
 {
+    public const long MaxSingleEventXmlChars = 1_048_576; // 單筆事件 XML 最大 1 MB 上限 (防禦 XML Bomb)
     private const ulong AuditFailureKeywordMask = 0x0010000000000000UL;
     private const ulong AuditSuccessKeywordMask = 0x0020000000000000UL;
+
+    /// <summary>
+    /// 使用強制禁用 DTD 與外部實體 (XXE 防護) 且限制最大長度的 XmlReader 安全解析單一事件 XML。
+    /// </summary>
+    public static XElement SafeParseXmlElement(string rawXml)
+    {
+        var settings = new XmlReaderSettings
+        {
+            DtdProcessing = DtdProcessing.Prohibit,
+            XmlResolver = null,
+            MaxCharactersFromEntities = 0,
+            MaxCharactersInDocument = MaxSingleEventXmlChars,
+            IgnoreComments = true,
+            IgnoreProcessingInstructions = true
+        };
+
+        using var sr = new StringReader(rawXml);
+        using var xr = XmlReader.Create(sr, settings);
+        return XElement.Load(xr);
+    }
 
     public static NormalizedEventRecord? ParseSingleEventElement(
         XElement eventEl,
