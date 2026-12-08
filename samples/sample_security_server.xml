@@ -1,0 +1,101 @@
+<Events>
+  <Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event">
+    <System>
+      <Provider Name="Microsoft-Windows-Security-Auditing" />
+      <EventID>4625</EventID>
+      <Level>0</Level>
+      <Keywords>0x8010000000000000</Keywords>
+      <TimeCreated SystemTime="2026-12-07T08:10:12.000Z" />
+      <EventRecordID>9001</EventRecordID>
+      <Channel>Security</Channel>
+      <Computer>WIN-SRV2022-DC01.corp.local</Computer>
+    </System>
+    <EventData>
+      <Data Name="TargetUserName">Administrator</Data>
+      <Data Name="LogonType">10</Data>
+      <Data Name="IpAddress">185.220.101.42</Data>
+      <Data Name="WorkstationName">UNKNOWN-EXT</Data>
+    </EventData>
+  </Event>
+  <Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event">
+    <System>
+      <Provider Name="Microsoft-Windows-Security-Auditing" />
+      <EventID>4625</EventID>
+      <Level>0</Level>
+      <Keywords>0x8010000000000000</Keywords>
+      <TimeCreated SystemTime="2026-12-07T08:10:18.000Z" />
+      <EventRecordID>9002</EventRecordID>
+      <Channel>Security</Channel>
+      <Computer>WIN-SRV2022-DC01.corp.local</Computer>
+    </System>
+    <EventData>
+      <Data Name="TargetUserName">Administrator</Data>
+      <Data Name="LogonType">10</Data>
+      <Data Name="IpAddress">185.220.101.42</Data>
+    </EventData>
+  </Event>
+  <Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event">
+    <System>
+      <Provider Name="Microsoft-Windows-Security-Auditing" />
+      <EventID>4625</EventID>
+      <Level>0</Level>
+      <Keywords>0x8010000000000000</Keywords>
+      <TimeCreated SystemTime="2026-12-07T08:10:25.000Z" />
+      <EventRecordID>9003</EventRecordID>
+      <Channel>Security</Channel>
+      <Computer>WIN-SRV2022-DC01.corp.local</Computer>
+    </System>
+    <EventData>
+      <Data Name="TargetUserName">sql_admin</Data>
+      <Data Name="LogonType">10</Data>
+      <Data Name="IpAddress">185.220.101.42</Data>
+    </EventData>
+  </Event>
+  <Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event">
+    <System>
+      <Provider Name="Microsoft-Windows-Security-Auditing" />
+      <EventID>4740</EventID>
+      <Level>0</Level>
+      <Keywords>0x8020000000000000</Keywords>
+      <TimeCreated SystemTime="2026-12-07T08:10:30.000Z" />
+      <EventRecordID>9004</EventRecordID>
+      <Channel>Security</Channel>
+      <Computer>WIN-SRV2022-DC01.corp.local</Computer>
+    </System>
+    <EventData>
+      <Data Name="TargetUserName">sql_admin</Data>
+      <Data Name="CallerComputerName">RDP-GATEWAY01</Data>
+    </EventData>
+  </Event>
+  <Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event">
+    <System>
+      <Provider Name="Microsoft-Windows-Security-Auditing" />
+      <EventID>4728</EventID>
+      <Level>0</Level>
+      <Keywords>0x8020000000000000</Keywords>
+      <TimeCreated SystemTime="2026-12-07T08:15:00.000Z" />
+      <EventRecordID>9005</EventRecordID>
+      <Channel>Security</Channel>
+      <Computer>WIN-SRV2022-DC01.corp.local</Computer>
+    </System>
+    <EventData>
+      <Data Name="MemberName">CN=temp_ops,CN=Users,DC=corp,DC=local</Data>
+      <Data Name="TargetUserName">Domain Admins</Data>
+      <Data Name="SubjectUserName">it_operator</Data>
+    </EventData>
+  </Event>
+  <Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event">
+    <System>
+      <Provider Name="Microsoft-Windows-Eventlog" />
+      <EventID>1102</EventID>
+      <Level>4</Level>
+      <TimeCreated SystemTime="2026-12-07T08:20:00.000Z" />
+      <EventRecordID>9006</EventRecordID>
+      <Channel>Security</Channel>
+      <Computer>WIN-SRV2022-DC01.corp.local</Computer>
+    </System>
+    <EventData>
+      <Data Name="SubjectUserName">temp_ops</Data>
+    </EventData>
+  </Event>
+</Events>

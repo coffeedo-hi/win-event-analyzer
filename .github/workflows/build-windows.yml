@@ -1,0 +1,83 @@
+name: Build & Release Windows 10 Desktop App
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restore Solution
+        run: dotnet restore WinEventAnalyzer.sln
+
+      - name: Build Solution (Release)
+        run: dotnet build WinEventAnalyzer.sln -c Release --no-restore
+
+      - name: Run Automated Test Suite
+        run: dotnet run --project tests/WinEventAnalyzer.Tests/WinEventAnalyzer.Tests.csproj -c Release --no-build
+
+      - name: Publish Framework-Dependent Windows 10 App (win-x64)
+        shell: pwsh
+        run: |
+          dotnet publish src/WinEventAnalyzer.App/WinEventAnalyzer.App.csproj `
+            -c Release `
+            -r win-x64 `
+            --no-self-contained `
+            -o publish/WinEventAnalyzer
+
+          Copy-Item -Path README.md -Destination publish/WinEventAnalyzer/README.md -Force
+          if (Test-Path samples) {
+            Copy-Item -Path samples -Destination publish/WinEventAnalyzer/samples -Recurse -Force
+          }
+
+          Compress-Archive -Path publish/WinEventAnalyzer/* -DestinationPath publish/WinEventAnalyzer-win10-x64.zip -Force
+          Get-ChildItem publish/WinEventAnalyzer
+
+      - name: Upload Build Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: WinEventAnalyzer-win10-x64
+          path: publish/WinEventAnalyzer-win10-x64.zip
+
+      - name: Create or Update GitHub Release (v1.0.0)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "v1.0.0"
+          $zip = "publish/WinEventAnalyzer-win10-x64.zip"
+          $notes = @"
+          ## Windows 事件紀錄智慧分析工具 (WinEventAnalyzer) v1.0.0
+
+          ### 系統需求
+          - **作業系統**：Windows 10 (x64) / Windows 11 / Windows Server 2016–2025
+          - **執行環境**：已安裝 **.NET 8 Desktop Runtime (x64)**
+
+          ### 使用方式
+          1. 下載下方 **`WinEventAnalyzer-win10-x64.zip`** 並解壓縮至任意資料夾。
+          2. 雙擊執行 **`WinEventAnalyzer.exe`**（具備專屬系統管理工具圖示）。
+          3. 先於左側點選 **「Windows 一般系統」** 或 **「Windows Server 系統」** 模式，即可開始搜尋本機紀錄或匯入 `.evtx` / `.csv` / `.xml` 檔案（壓縮包內附 `samples/` 測試範例檔可直接拖曳匯入體驗）。
+          "@
+
+          gh release view $tag 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag $zip --clobber
+            gh release edit $tag --notes $notes
+          } else {
+            gh release create $tag $zip --title "WinEventAnalyzer v1.0.0 (Windows 10 / Server x64)" --notes $notes
+          }

@@ -1,0 +1,7 @@
+等級,日期和時間,記錄檔名稱,來源,事件識別碼,工作類別,電腦,訊息
+重大,2026-12-07 09:05:10,System,Microsoft-Windows-Kernel-Power,41,(63),WIN10-OFFICE-08,"系統已重新啟動，但未先正常關機。如果系統停止回應、當機或電力意外中斷，就可能會發生此錯誤。"
+錯誤,2026-12-07 09:30:22,Application,Application Error,1000,(100),WIN10-OFFICE-08,"失敗的應用程式名稱: ERPClient.exe，版本: 4.2.1.0，失敗的模組名稱: ucrtbase.dll"
+錯誤,2026-12-07 09:31:05,Application,Application Hang,1002,(101),WIN10-OFFICE-08,"程式 Outlook.exe 版本 16.0.17928.20114 已停止與 Windows 互動，而且已關閉。"
+錯誤,2026-12-07 10:12:00,System,disk,7,無,WIN10-OFFICE-08,"裝置 \Device\Harddisk0\DR0 有損壞的區塊。"
+錯誤,2026-12-07 11:00:44,Setup,Microsoft-Windows-Servicing,3,無,WIN10-OFFICE-08,"套件 KB5034441 無法變更為已安裝狀態。錯誤碼: 0x800f0922。"
+資訊,2026-12-07 11:20:00,Setup,Microsoft-Windows-Servicing,2,無,WIN10-OFFICE-08,"套件 KB5035845 已成功變更為已安裝狀態。"

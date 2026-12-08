@@ -1,0 +1,30 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.8.34330.188
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WinEventAnalyzer.Core", "src\WinEventAnalyzer.Core\WinEventAnalyzer.Core.csproj", "{B4C12945-7E4A-4C7D-9F40-217726B56101}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WinEventAnalyzer.App", "src\WinEventAnalyzer.App\WinEventAnalyzer.App.csproj", "{B4C12945-7E4A-4C7D-9F40-217726B56102}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WinEventAnalyzer.Tests", "tests\WinEventAnalyzer.Tests\WinEventAnalyzer.Tests.csproj", "{B4C12945-7E4A-4C7D-9F40-217726B56103}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{B4C12945-7E4A-4C7D-9F40-217726B56101}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B4C12945-7E4A-4C7D-9F40-217726B56101}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B4C12945-7E4A-4C7D-9F40-217726B56101}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B4C12945-7E4A-4C7D-9F40-217726B56101}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B4C12945-7E4A-4C7D-9F40-217726B56102}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B4C12945-7E4A-4C7D-9F40-217726B56102}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B4C12945-7E4A-4C7D-9F40-217726B56102}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B4C12945-7E4A-4C7D-9F40-217726B56102}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B4C12945-7E4A-4C7D-9F40-217726B56103}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B4C12945-7E4A-4C7D-9F40-217726B56103}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B4C12945-7E4A-4C7D-9F40-217726B56103}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B4C12945-7E4A-4C7D-9F40-217726B56103}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal
